@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bricks Breaker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        :root {
+            --bg-color: #1a202c;
+            --text-color: #e2e8f0;
+            --primary-color: #48bb78;
+            --primary-dark: #38a169;
+            --secondary-color: #f6e05e;
+            --accent-color: #f56565;
+        }
+
+        body {
+            font-family: 'Press Start 2P', cursive;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            flex-direction: column;
+            padding: 1rem;
+            text-shadow: 2px 2px #000;
+        }
+
+        #game-container {
+            position: relative;
+            background-color: #2d3748;
+            border: 4px solid #4a5568;
+            border-radius: 12px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            width: 90vw;
+            height: 90vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        @media (min-aspect-ratio: 9/16) {
+            #game-container {
+                height: 90vh;
+                width: calc(90vh * 9 / 16);
+            }
+        }
+        @media (max-aspect-ratio: 9/16) {
+            #game-container {
+                width: 90vw;
+                height: calc(90vw * 16 / 9);
+            }
+        }
+
+        canvas {
+            display: block;
+            touch-action: none;
+            cursor: pointer;
+        }
+
+        .ui-panel {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 8px;
+            font-size: 10px;
+        }
+
+        .game-btn {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            box-shadow: 0 4px var(--primary-dark);
+            transition: transform 0.1s ease-in-out, box-shadow 0.1s ease-in-out;
+            cursor: pointer;
+            border: none;
+            text-align: center;
+        }
+
+        .game-btn:hover {
+            background-color: var(--primary-dark);
+        }
+
+        .game-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px var(--primary-dark);
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background-color: #2d3748;
+            padding: 2rem;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .ad-placeholder {
+            height: 50px;
+            background-color: #4a5568;
+            border: 2px dashed #a0aec0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            margin-top: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 0.5rem;
+            border-radius: 8px;
+            border: 2px solid #a0aec0;
+            background-color: #4a5568;
+            color: white;
+            margin-top: 0.5rem;
+            font-family: 'Press Start 2P', cursive;
+        }
+
+        .glow {
+            box-shadow: 0 0 10px 5px var(--secondary-color), inset 0 0 5px 2px rgba(255, 255, 255, 0.5);
+        }
+
+        .particle {
+            position: absolute;
+            background-color: white;
+            border-radius: 50%;
+            opacity: 0;
+            animation: fadeOut 1s forwards;
+            pointer-events: none;
+        }
+
+        @keyframes fadeOut {
+            from {
+                opacity: 1;
+                transform: scale(1) translate(-50%, -50%);
+            }
+            to {
+                opacity: 0;
+                transform: scale(2) translate(-50%, -50%);
+            }
+        }
+
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex flex-col items-center justify-center min-height-100vh p-4">
+
+<h1 id="game-title" class="text-3xl sm:text-4xl text-green-400 mb-6 font-extrabold uppercase tracking-wide text-center">Bricks Breaker</h1>
+<header id="game-header" class="w-full max-w-xl mx-auto flex justify-between items-center px-2 py-4">
+    <span id="user-display" class="text-xs sm:text-base font-bold text-yellow-400"></span>
+    <span id="high-score-display" class="text-xs sm:text-base font-bold text-yellow-400"></span>
+    <button id="pause-btn" class="game-btn px-4 py-2 text-xs hidden">⏸</button>
+</header>
+
+<!-- Game Container -->
+<div id="game-container" class="w-full max-w-xl mx-auto">
+    <canvas id="gameCanvas" class="rounded-lg shadow-xl"></canvas>
+    <div class="ui-panel">
+        <span id="score-display" class="text-green-400">Score: 0</span>
+        <span id="lives-display" class="text-red-400">Lives: 3</span>
+        <span id="level-display" class="text-yellow-400">Level: 1</span>
+    </div>
+</div>
+
+<!-- Mobile Controls -->
+<div id="mobile-controls-container" class="game-controls mt-6 flex justify-center gap-4 sm:hidden">
+    <button id="mobile-left-btn" class="game-btn px-4 py-2">◀</button>
+    <button id="mobile-right-btn" class="game-btn px-4 py-2">▶</button>
+</div>
+
+<!-- Modals -->
+<div id="main-menu-modal" class="modal">
+    <div class="modal-content text-center flex flex-col gap-4">
+        <h2 class="text-xl sm:text-2xl font-bold text-green-400">Main Menu</h2>
+        <p id="main-menu-user-greeting" class="text-sm text-yellow-300"></p>
+        <button id="main-menu-play-btn" class="game-btn">Play</button>
+        <button id="main-menu-settings-btn" class="game-btn">Settings</button>
+        <button id="main-menu-how-to-play-btn" class="game-btn">How to Play</button>
+        <button id="main-menu-ads-btn" class="game-btn">Watch Ad</button>
+        <button id="main-menu-feedback-btn" class="game-btn">Feedback</button>
+        <button id="update-app-btn" class="game-btn mt-4 hidden">Update Available!</button>
+    </div>
+</div>
+
+<div id="game-options-modal" class="modal">
+    <div class="modal-content text-center flex flex-col gap-4">
+        <h2 class="text-xl sm:text-2xl font-bold text-green-400">Game Options</h2>
+        <div class="flex flex-col gap-4 text-left">
+            <div class="flex justify-between items-center">
+                <label for="difficulty-select-play" class="text-sm font-bold text-gray-300">Difficulty:</label>
+                <select id="difficulty-select-play" class="input-field w-auto">
+                    <option value="easy">Easy</option>
+                    <option value="normal" selected>Normal</option>
+                    <option value="hard">Hard</option>
+                </select>
+            </div>
+            <div class="flex justify-between items-center">
+                <label for="ball-speed-select" class="text-sm font-bold text-gray-300">Ball Speed:</label>
+                <select id="ball-speed-select" class="input-field w-auto">
+                    <option value="slow">Slow</option>
+                    <option value="normal" selected>Normal</option>
+                    <option value="fast">Fast</option>
+                </select>
+            </div>
+            <div class="flex justify-between items-center">
+                <label for="level-select-play" class="text-sm font-bold text-gray-300">Start Level:</label>
+                <select id="level-select-play" class="input-field w-auto"></select>
+            </div>
+        </div>
+        <button id="start-game-btn" class="game-btn">Start Game</button>
+        <button id="options-back-btn" class="game-btn mt-2">Back to Menu</button>
+    </div>
+</div>
+
+<div id="game-over-modal" class="modal">
+    <div class="modal-content text-center flex flex-col gap-4">
+        <h2 id="game-over-text" class="text-xl sm:text-2xl font-bold text-green-400">Game Over</h2>
+        <p id="game-over-score" class="text-lg text-yellow-300">Final Score: 0</p>
+        <button id="game-over-continue-ad-btn" class="game-btn hidden">Watch Ad to Continue</button>
+        <button id="game-over-play-again-btn" class="game-btn mt-2">Play Again</button>
+        <button id="game-over-quit-btn" class="game-btn">Quit to Menu</button>
+    </div>
+</div>
+
+<div id="pause-menu-modal" class="modal">
+    <div class="modal-content text-center flex flex-col gap-4">
+        <h2 class="text-xl sm:text-2xl font-bold text-green-400">Paused</h2>
+        <button id="pause-resume-btn" class="game-btn">Resume</button>
+        <button id="pause-restart-btn" class="game-btn">Restart Level</button>
+        <button id="pause-quit-btn" class="game-btn">Quit to Main Menu</button>
+    </div>
+</div>
+
+<div id="settings-modal" class="modal">
+    <div class="modal-content text-center flex flex-col gap-4">
+        <h2 class="text-xl font-bold text-green-400 mb-4">Settings</h2>
+        <div class="flex flex-col gap-4 text-left">
+            <div class="flex justify-between items-center">
+                <label for="difficulty-select" class="text-sm font-bold text-gray-300">Difficulty:</label>
+                <select id="difficulty-select" class="input-field w-auto">
+                    <option value="easy">Easy</option>
+                    <option value="normal" selected>Normal</option>
+                    <option value="hard">Hard</option>
+                </select>
+            </div>
+            <div class="flex justify-between items-center">
+                <label for="ball-speed-select-settings" class="text-sm font-bold text-gray-300">Ball Speed:</label>
+                <select id="ball-speed-select-settings" class="input-field w-auto">
+                    <option value="slow">Slow</option>
+                    <option value="normal" selected>Normal</option>
+                    <option value="fast">Fast</option>
+                </select>
+            </div>
+            <div class="flex justify-between items-center">
+                <label for="paddle-speed-slider" class="text-sm font-bold text-gray-300">Paddle Speed:</label>
+                <input type="range" id="paddle-speed-slider" min="1" max="10" value="7" class="w-1/2">
+                <span id="paddle-speed-value" class="text-sm text-yellow-300 w-8 text-right">7</span>
+            </div>
+            <div class="flex justify-between items-center">
+                <label for="theme-select" class="text-sm font-bold text-gray-300">Theme:</label>
+                <select id="theme-select" class="input-field w-auto">
+                    <option value="default" selected>Default</option>
+                    <option value="ocean">Ocean</option>
+                    <option value="sunset">Sunset</option>
+                </select>
+            </div>
+            <div class="flex justify-between items-center">
+                <label for="sound-toggle" class="text-sm font-bold text-gray-300">Sound Effects:</label>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" value="" class="sr-only peer" id="sound-toggle" checked>
+                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-color"></div>
+                </label>
+            </div>
+            <div class="flex justify-between items-center">
+                <label for="vibration-toggle" class="text-sm font-bold text-gray-300">Vibration:</label>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" value="" class="sr-only peer" id="vibration-toggle" checked>
+                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-color"></div>
+                </label>
+            </div>
+        </div>
+        <button id="close-settings-btn" class="game-btn mt-6">Back to Menu</button>
+    </div>
+</div>
+
+<div id="how-to-play-modal" class="modal">
+    <div class="modal-content text-center flex flex-col gap-4">
+        <h2 class="text-xl font-bold text-green-400">How to Play</h2>
+        <div class="text-sm text-left text-gray-300 space-y-4">
+            <p>Break all the bricks on the screen without letting the ball fall. Simple, right?</p>
+            <ul class="list-disc list-inside space-y-2">
+                <li>**Controls:** Drag your finger on the screen, or use the on-screen buttons to move the paddle. On desktop, use the mouse or A/D keys.</li>
+                <li>**Lives:** You get 3 lives. Lose a ball, lose a life.</li>
+                <li>**Power-ups:** Collect falling power-ups for an edge!
+                    <ul class="list-disc list-inside pl-4 mt-2">
+                        <li><span class="text-purple-400">Wider Paddle:</span> The paddle grows for a short time.</li>
+                        <li><span class="text-cyan-400">Multi-ball:</span> Extra balls appear to wreak havoc.</li>
+                        <li><span class="text-red-400">Explosion:</span> Destroys surrounding bricks.</li>
+                        <li><span class="text-green-400">Extra Life:</span> An extra life is a friend indeed!</li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+        <button id="close-how-to-play-btn" class="game-btn mt-6">Back to Menu</button>
+    </div>
+</div>
+
+<div id="feedback-modal" class="modal">
+    <div class="modal-content text-center flex flex-col gap-4">
+        <h2 class="text-xl font-bold text-green-400">Give Feedback</h2>
+        <p class="text-sm text-gray-300">Tell us what you think!</p>
+        <textarea id="feedback-text" rows="5" class="input-field" placeholder="Your feedback..."></textarea>
+        <button id="submit-feedback-btn" class="game-btn">Submit Feedback</button>
+        <button id="close-feedback-btn" class="game-btn">Close</button>
+    </div>
+</div>
+
+<div id="login-modal" class="modal">
+    <div class="modal-content text-center flex flex-col gap-4">
+        <h2 class="text-xl font-bold text-green-400">Welcome!</h2>
+        <p class="text-sm text-gray-300">Enter a name to start or resume your game.</p>
+        <input id="username-input" type="text" placeholder="Your Name" class="input-field" required>
+        <button id="login-btn" class="game-btn">Let's Play!</button>
+    </div>
+</div>
+
+<div id="ad-modal" class="modal">
+    <div class="modal-content text-center flex flex-col gap-4">
+        <h2 class="text-xl sm:text-2xl font-bold text-green-400">Advertisement</h2>
+        <p class="text-lg text-yellow-300">Ad will play now...</p>
+        <div class="ad-placeholder">Ad Placeholder (20 seconds)</div>
+        <p class="text-sm text-gray-400">You will be rewarded with a life after the ad is complete.</p>
+        <button id="skip-ad-btn" class="game-btn mt-2">Skip to Menu</button>
+    </div>
+</div>
+
+
+<script>
+    // Service Worker registration for PWA functionality
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            const swBlob = new Blob([`
+                const CACHE_NAME = 'brickbreaker-v1';
+                const urlsToCache = [
+                    '/',
+                    'index.html',
+                    'https://cdn.tailwindcss.com',
+                    'https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js',
+                    'https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap'
+                ];
+
+                self.addEventListener('install', event => {
+                    event.waitUntil(
+                        caches.open(CACHE_NAME).then(cache => {
+                            console.log('Opened cache');
+                            return cache.addAll(urlsToCache);
+                        })
+                    );
+                });
+
+                self.addEventListener('fetch', event => {
+                    event.respondWith(
+                        caches.match(event.request).then(response => {
+                            if (response) {
+                                return response;
+                            }
+                            return fetch(event.request);
+                        })
+                    );
+                });
+            `], { type: 'application/javascript' });
+            const swUrl = URL.createObjectURL(swBlob);
+            navigator.serviceWorker.register(swUrl).then(registration => {
+                console.log('ServiceWorker registration successful with scope: ', registration.scope);
+            }, err => {
+                console.log('ServiceWorker registration failed: ', err);
+            });
+        });
+    }
+
+    // --- Global Config & Game State ---
+    const gameConfig = {
+        gameActive: false,
+        score: 0,
+        lives: 3,
+        currentLevel: 1,
+        highScore: 0,
+        username: 'Guest',
+
+        // Settings
+        soundEnabled: true,
+        vibrationEnabled: true,
+        paddleSpeed: 7,
+        difficulty: 'normal',
+        ballSpeedOption: 'normal',
+        theme: 'default',
+        touchControls: 'drag', // 'drag' or 'buttons'
+        isHardModeRamping: false,
+        showAds: true, // New setting to control ads
+    };
+
+    const difficultySettings = {
+        easy: { lives: 5, ballSpeed: 4, paddleSpeed: 5, ramp: false },
+        normal: { lives: 3, ballSpeed: 6, paddleSpeed: 7, ramp: false },
+        hard: { lives: 3, ballSpeed: 8, paddleSpeed: 9, ramp: true },
+    };
+
+    const ballSpeedMultipliers = {
+        slow: 0.75,
+        normal: 1,
+        fast: 1.25,
+    };
+
+    const themes = {
+        default: {
+            background: '#2d3748',
+            paddle: '#4a90e2',
+            ball: '#ff6b6b',
+            bricks: ["#ef4444", "#f97316", "#f59e0b", "#eab308", "#22c55e"],
+            powerupColors: { widerPaddle: '#805ad5', extraLife: '#48bb78', speedBoost: '#4299e1', explosion: '#f56565', multiBall: '#38b2ac' }
+        },
+        ocean: {
+            background: '#1D4068',
+            paddle: '#63B3ED',
+            ball: '#4FD1C5',
+            bricks: ["#3182CE", "#4299E1", "#63B3ED", "#90CDF4", "#BEE3F8"],
+            powerupColors: { widerPaddle: '#6B46C1', extraLife: '#BEE3F8', speedBoost: '#4FD1C5', explosion: '#3182CE', multiBall: '#B37367' }
+        },
+        sunset: {
+            background: '#742A2A',
+            paddle: '#F6AD55',
+            ball: '#ECC94B',
+            bricks: ["#F56565", "#F6AD55", "#FBD38D", "#FFF3A1", "#FED7A3"],
+            powerupColors: { widerPaddle: '#F56565', extraLife: '#E53E3E', speedBoost: '#FBD38D', explosion: '#B7791F', multiBall: '#9B2C2C' }
+        }
+    };
+
+    // --- DOM Elements ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const gameContainer = document.getElementById('game-container');
+    const userDisplay = document.getElementById('user-display');
+    const highScoreDisplay = document.getElementById('high-score-display');
+    const pauseBtn = document.getElementById('pause-btn');
+    const gameTitle = document.getElementById('game-title');
+    const gameHeader = document.getElementById('game-header');
+
+    // Modals
+    const mainMenuModal = document.getElementById('main-menu-modal');
+    const loginModal = document.getElementById('login-modal');
+    const settingsModal = document.getElementById('settings-modal');
+    const howToPlayModal = document.getElementById('how-to-play-modal');
+    const feedbackModal = document.getElementById('feedback-modal');
+    const gameOverModal = document.getElementById('game-over-modal');
+    const pauseMenuModal = document.getElementById('pause-menu-modal');
+    const gameOptionsModal = document.getElementById('game-options-modal');
+    const adModal = document.getElementById('ad-modal');
+
+    // Buttons
+    const loginBtn = document.getElementById('login-btn');
+    const mainMenuPlayBtn = document.getElementById('main-menu-play-btn');
+    const mainMenuSettingsBtn = document.getElementById('main-menu-settings-btn');
+    const mainMenuHowToPlayBtn = document.getElementById('main-menu-how-to-play-btn');
+    const mainMenuFeedbackBtn = document.getElementById('main-menu-feedback-btn');
+    const mainMenuAdsBtn = document.getElementById('main-menu-ads-btn');
+    const startGameBtn = document.getElementById('start-game-btn');
+    const optionsBackBtn = document.getElementById('options-back-btn');
+    const closeSettingsBtn = document.getElementById('close-settings-btn');
+    const closeHowToPlayBtn = document.getElementById('close-how-to-play-btn');
+    const closeFeedbackBtn = document.getElementById('close-feedback-btn');
+    const submitFeedbackBtn = document.getElementById('submit-feedback-btn');
+    const gameOverContinueAdBtn = document.getElementById('game-over-continue-ad-btn');
+    const gameOverPlayAgainBtn = document.getElementById('game-over-play-again-btn');
+    const gameOverQuitBtn = document.getElementById('game-over-quit-btn');
+    const pauseResumeBtn = document.getElementById('pause-resume-btn');
+    const pauseRestartBtn = document.getElementById('pause-restart-btn');
+    const pauseQuitBtn = document.getElementById('pause-quit-btn');
+    const skipAdBtn = document.getElementById('skip-ad-btn');
+
+    // Inputs
+    const usernameInput = document.getElementById('username-input');
+    const difficultySelect = document.getElementById('difficulty-select');
+    const difficultySelectPlay = document.getElementById('difficulty-select-play');
+    const ballSpeedSelect = document.getElementById('ball-speed-select');
+    const ballSpeedSelectSettings = document.getElementById('ball-speed-select-settings');
+    const paddleSpeedSlider = document.getElementById('paddle-speed-slider');
+    const paddleSpeedValue = document.getElementById('paddle-speed-value');
+    const themeSelect = document.getElementById('theme-select');
+    const soundToggle = document.getElementById('sound-toggle');
+    const vibrationToggle = document.getElementById('vibration-toggle');
+    const feedbackText = document.getElementById('feedback-text');
+    const levelSelectPlay = document.getElementById('level-select-play');
+    const updateAppBtn = document.getElementById('update-app-btn');
+
+
+    // HUD
+    const scoreDisplay = document.getElementById('score-display');
+    const livesDisplay = document.getElementById('lives-display');
+    const levelDisplay = document.getElementById('level-display');
+
+    // Mobile Controls
+    const mobileControls = document.getElementById('mobile-controls-container');
+    const mobileLeftBtn = document.getElementById('mobile-left-btn');
+    const mobileRightBtn = document.getElementById('mobile-right-btn');
+
+    // --- Audio Context & Sounds ---
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    let soundSources = {};
+
+    function createOscillator(frequency, type, duration) {
+        const oscillator = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+
+        oscillator.type = type;
+        oscillator.frequency.value = frequency;
+
+        gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+        oscillator.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        oscillator.start(audioCtx.currentTime);
+        oscillator.stop(audioCtx.currentTime + duration);
+    }
+
+    const sounds = {
+        hitBrick: () => createOscillator(261.63, 'square', 0.1),
+        hitWall: () => createOscillator(440, 'triangle', 0.05),
+        hitPaddle: () => createOscillator(523.25, 'sine', 0.1),
+        gameOver: () => createOscillator(200, 'sawtooth', 0.5),
+        win: () => { createOscillator(523, 'triangle', 0.2); setTimeout(() => createOscillator(659, 'triangle', 0.2), 100); },
+        powerup: () => createOscillator(783.99, 'sine', 0.1),
+        extraLife: () => createOscillator(880, 'sine', 0.2),
+        explosion: () => createOscillator(100, 'sawtooth', 0.3)
+    };
+
+    function playSound(type) {
+        if (gameConfig.soundEnabled) {
+            sounds[type]();
+        }
+    }
+
+    function vibrate(duration) {
+        if (gameConfig.vibrationEnabled && navigator.vibrate) {
+            navigator.vibrate(duration);
+        }
+    }
+
+    // --- Game Elements Properties ---
+    const ball = { radius: 0, x: 0, y: 0, dx: 0, dy: 0, particles: [] };
+    const paddle = { height: 0, width: 0, x: 0, y: 0, speed: 0, isMovingLeft: false, isMovingRight: false, powerUpEffect: null };
+    let powerUps = [];
+    const powerUp = { width: 20, height: 20, speed: 2 };
+    const brick = { rowCount: 5, columnCount: 8, width: 0, height: 0, padding: 0, offsetTop: 0, offsetLeft: 0 };
+    let bricks = [];
+    const multiBalls = [];
+
+    // --- Game Logic Functions ---
+    function resizeCanvas() {
+        const container = document.getElementById('game-container');
+        const aspectRatio = 9 / 16;
+
+        canvas.width = container.clientWidth;
+        canvas.height = container.clientHeight;
+
+        // Adjust game elements based on new canvas size
+        ball.radius = canvas.width / 80;
+        paddle.height = canvas.height / 40;
+        paddle.width = canvas.width / 5;
+        brick.width = canvas.width / 10;
+        brick.height = canvas.height / 20;
+        brick.padding = canvas.width / 80;
+        brick.offsetTop = canvas.height / 15;
+        brick.offsetLeft = canvas.width / 12;
+
+        // Set initial paddle and ball position on resize
+        paddle.x = (canvas.width - paddle.width) / 2;
+        paddle.y = canvas.height - paddle.height - 2 * ball.radius;
+        ball.y = paddle.y - ball.radius;
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+
+    function saveGameState() {
+        localStorage.setItem('brickbreaker_username', gameConfig.username);
+        localStorage.setItem('brickbreaker_highScore', gameConfig.highScore);
+        localStorage.setItem('brickbreaker_settings', JSON.stringify({
+            soundEnabled: gameConfig.soundEnabled,
+            vibrationEnabled: gameConfig.vibrationEnabled,
+            difficulty: gameConfig.difficulty,
+            paddleSpeed: gameConfig.paddleSpeed,
+            theme: gameConfig.theme,
+            ballSpeedOption: gameConfig.ballSpeedOption,
+        }));
+    }
+
+    function loadGameState() {
+        const savedUsername = localStorage.getItem('brickbreaker_username');
+        const savedHighScore = localStorage.getItem('brickbreaker_highScore');
+        const savedSettings = localStorage.getItem('brickbreaker_settings');
+
+        if (savedUsername) {
+            gameConfig.username = savedUsername;
+        }
+        if (savedHighScore) {
+            gameConfig.highScore = parseInt(savedHighScore);
+        }
+        if (savedSettings) {
+            const settings = JSON.parse(savedSettings);
+            gameConfig.soundEnabled = settings.soundEnabled;
+            gameConfig.vibrationEnabled = settings.vibrationEnabled;
+            gameConfig.difficulty = settings.difficulty;
+            gameConfig.paddleSpeed = settings.paddleSpeed;
+            gameConfig.theme = settings.theme;
+            gameConfig.ballSpeedOption = settings.ballSpeedOption || 'normal';
+        }
+    }
+
+    function createBricks(level) {
+        bricks = [];
+        for (let c = 0; c < brick.columnCount; c++) {
+            bricks[c] = [];
+            for (let r = 0; r < brick.rowCount; r++) {
+                let status = 1;
+                if (level > 1 && (c + r) % (level % 2 === 0 ? 2 : 3) === 0) {
+                    status = 0;
+                }
+                if (level > 20 && (r === 0 || r === brick.rowCount - 1)) {
+                    status = 1;
+                }
+                if (level > 50 && (c === 0 || c === brick.columnCount - 1)) {
+                    status = 1;
+                }
+
+                bricks[c][r] = { x: 0, y: 0, status: status };
+            }
+        }
+        return bricks;
+    }
+
+    function drawBall(b) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fillStyle = themes[gameConfig.theme].ball;
+        ctx.fill();
+        ctx.closePath();
+    }
+
+    function drawPaddle() {
+        ctx.beginPath();
+        ctx.rect(paddle.x, paddle.y, paddle.width, paddle.height);
+        ctx.fillStyle = themes[gameConfig.theme].paddle;
+        ctx.fill();
+        ctx.closePath();
+    }
+
+    function drawBricks(bricksToDraw) {
+        for (let c = 0; c < brick.columnCount; c++) {
+            for (let r = 0; r < brick.rowCount; r++) {
+                const b = bricksToDraw[c][r];
+                if (b.status > 0) {
+                    const brickX = c * (brick.width + brick.padding) + brick.offsetLeft;
+                    const brickY = r * (brick.height + brick.padding) + brick.offsetTop;
+                    b.x = brickX;
+                    b.y = brickY;
+                    ctx.beginPath();
+                    ctx.rect(brickX, brickY, brick.width, brick.height);
+                    ctx.fillStyle = themes[gameConfig.theme].bricks[r % themes[gameConfig.theme].bricks.length];
+                    ctx.fill();
+                    ctx.closePath();
+                }
+            }
+        }
+    }
+
+    function createParticles(x, y, color) {
+        const particleCount = 10;
+        for (let i = 0; i < particleCount; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = Math.random() * 5 + 2;
+            const dx = Math.cos(angle) * speed;
+            const dy = Math.sin(angle) * speed;
+            const size = Math.random() * 5 + 2;
+            ball.particles.push({ x, y, dx, dy, size, color, life: 100 });
+        }
+    }
+
+    function updateParticles() {
+        for (let i = ball.particles.length - 1; i >= 0; i--) {
+            const p = ball.particles[i];
+            p.x += p.dx;
+            p.y += p.dy;
+            p.life--;
+            if (p.life <= 0) {
+                ball.particles.splice(i, 1);
+            }
+        }
+    }
+
+    function drawParticles() {
+        for (const p of ball.particles) {
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.closePath();
+        }
+    }
+
+    function dropPowerUp(x, y) {
+        const powerUpTypes = ['widerPaddle', 'extraLife', 'speedBoost', 'explosion', 'multiBall'];
+        const powerUpType = powerUpTypes[Math.floor(Math.random() * powerUpTypes.length)];
+        powerUps.push({
+            x: x + brick.width / 2,
+            y: y + brick.height / 2,
+            type: powerUpType,
+            active: true,
+        });
+        playSound('powerup');
+    }
+
+    function applyPowerUp(type) {
+        if (type === 'widerPaddle') {
+            paddle.width *= 1.5;
+            setTimeout(() => paddle.width /= 1.5, 10000);
+        } else if (type === 'extraLife') {
+            gameConfig.lives++;
+            playSound('extraLife');
+        } else if (type === 'speedBoost') {
+            const currentSpeed = Math.sqrt(ball.dx * ball.dx + ball.dy * ball.dy);
+            ball.dx *= 1.5;
+            ball.dy *= 1.5;
+            setTimeout(() => {
+                ball.dx /= 1.5;
+                ball.dy /= 1.5;
+            }, 10000);
+        } else if (type === 'explosion') {
+            const explosionX = ball.x;
+            const explosionY = ball.y;
+            for (let c = 0; c < bricks.length; c++) {
+                for (let r = 0; r < bricks[c].length; r++) {
+                    const b = bricks[c][r];
+                    if (b.status === 1) {
+                        const dist = Math.sqrt(Math.pow(b.x + brick.width/2 - explosionX, 2) + Math.pow(b.y + brick.height/2 - explosionY, 2));
+                        if (dist < 100) { // Explosion radius
+                            b.status = 0;
+                            gameConfig.score++;
+                            playSound('hitBrick');
+                        }
+                    }
+                }
+            }
+        } else if (type === 'multiBall') {
+            for (let i = 0; i < 2; i++) {
+                multiBalls.push({
+                    radius: ball.radius,
+                    x: ball.x,
+                    y: ball.y,
+                    dx: ball.dx * (Math.random() > 0.5 ? 1 : -1),
+                    dy: ball.dy * (Math.random() > 0.5 ? 1 : -1)
+                });
+            }
+        }
+    }
+
+    function checkCollision(b) {
+        for (let c = 0; c < brick.columnCount; c++) {
+            for (let r = 0; r < brick.rowCount; r++) {
+                const brickElement = bricks[c][r];
+                if (brickElement.status === 1) {
+                    const hitX = b.x > brickElement.x && b.x < brickElement.x + brick.width;
+                    const hitY = b.y > brickElement.y && b.y < brickElement.y + brick.height;
+                    if (hitX && hitY) {
+                        b.dy = -b.dy;
+                        brickElement.status = 0;
+                        gameConfig.score++;
+                        playSound('hitBrick');
+                        vibrate(50);
+                        createParticles(b.x, b.y, themes[gameConfig.theme].bricks[r % themes[gameConfig.theme].bricks.length]);
+                        if (gameConfig.score % 5 === 0) {
+                            dropPowerUp(brickElement.x, brickElement.y);
+                        }
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    function checkWinCondition() {
+        let allBricksBroken = true;
+        for (let c = 0; c < brick.columnCount; c++) {
+            for (let r = 0; r < brick.rowCount; r++) {
+                if (bricks[c][r].status > 0) {
+                    allBricksBroken = false;
+                    break;
+                }
+            }
+        }
+        if (allBricksBroken) {
+            endGame(true);
+        }
+    }
+
+    function movePaddle() {
+        const paddleSpeed = gameConfig.paddleSpeed;
+        if (paddle.isMovingRight && paddle.x < canvas.width - paddle.width) {
+            paddle.x += paddleSpeed;
+        } else if (paddle.isMovingLeft && paddle.x > 0) {
+            paddle.x -= paddleSpeed;
+        }
+    }
+
+    function moveBall(b) {
+        b.x += b.dx;
+        b.y += b.dy;
+
+        if (b.x + b.dx > canvas.width - b.radius || b.x + b.dx < b.radius) {
+            b.dx = -b.dx;
+            playSound('hitWall');
+        }
+        if (b.y + b.dy < b.radius) {
+            b.dy = -b.dy;
+            playSound('hitWall');
+        } else if (b.y + b.dy > paddle.y - b.radius && b.y + b.dy < paddle.y + b.radius) { // Check for paddle collision
+            if (b.x > paddle.x && b.x < paddle.x + paddle.width) {
+                b.dy = -b.dy;
+                playSound('hitPaddle');
+                vibrate(100);
+                const hitPos = (b.x - (paddle.x + paddle.width / 2)) / (paddle.width / 2);
+                b.dx = hitPos * (difficultySettings[gameConfig.difficulty].ballSpeed + gameConfig.score/20) * ballSpeedMultipliers[gameConfig.ballSpeedOption];
+            } else {
+                return 'lost';
+            }
+        } else if (b.y > canvas.height) { // Ball falls off screen
+             return 'lost';
+        }
+        return 'alive';
+    }
+
+    function movePowerUps() {
+        for (let i = powerUps.length - 1; i >= 0; i--) {
+            const p = powerUps[i];
+            p.y += powerUp.speed;
+            if (p.y + powerUp.width > paddle.y && p.x > paddle.x && p.x < paddle.x + paddle.width) {
+                applyPowerUp(p.type);
+                powerUps.splice(i, 1);
+            } else if (p.y > canvas.height) {
+                powerUps.splice(i, 1);
+            }
+        }
+    }
+
+    function drawPowerUps() {
+        for (const p of powerUps) {
+            ctx.fillStyle = themes[gameConfig.theme].powerupColors[p.type];
+            ctx.beginPath();
+            ctx.fillRect(p.x - powerUp.width / 2, p.y - powerUp.width / 2, powerUp.width, powerUp.width);
+            ctx.closePath();
+        }
+    }
+
+    function gameLoop() {
+        if (!gameConfig.gameActive) {
+            return;
+        }
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = themes[gameConfig.theme].background;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        drawBricks(bricks);
+        drawPaddle();
+        drawPowerUps();
+        drawParticles();
+
+        // Check main ball
+        const mainBallState = moveBall(ball);
+        if (mainBallState === 'lost') {
+            gameConfig.lives--;
+            vibrate(200);
+            if (gameConfig.lives === 0) {
+                endGame(false);
+                return;
+            }
+            resetBallPosition(ball);
+        }
+        drawBall(ball);
+        checkCollision(ball);
+
+        // Check multiballs
+        for (let i = multiBalls.length - 1; i >= 0; i--) {
+            const mb = multiBalls[i];
+            const multiBallState = moveBall(mb);
+            if (multiBallState === 'lost') {
+                multiBalls.splice(i, 1);
+            } else {
+                drawBall(mb);
+                checkCollision(mb);
+            }
+        }
+
+        movePaddle();
+        movePowerUps();
+        updateParticles();
+        checkWinCondition();
+        updateUI();
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    function resetBallPosition(b) {
+        b.x = canvas.width / 2;
+        b.y = paddle.y - ball.radius;
+        const ballSpeed = difficultySettings[gameConfig.difficulty].ballSpeed * ballSpeedMultipliers[gameConfig.ballSpeedOption];
+        b.dx = ballSpeed * (Math.random() > 0.5 ? 1 : -1);
+        b.dy = -ballSpeed;
+    }
+
+    function startGame() {
+        gameConfig.score = 0;
+        gameConfig.lives = difficultySettings[gameConfig.difficulty].lives;
+        gameConfig.currentLevel = parseInt(levelSelectPlay.value);
+        gameConfig.isHardModeRamping = false;
+
+        // Hide header and title for full-screen game
+        gameTitle.style.display = 'none';
+        gameHeader.style.display = 'none';
+        pauseBtn.style.display = 'block';
+        pauseBtn.textContent = '⏸';
+
+        powerUps = [];
+        multiBalls.length = 0;
+        bricks = createBricks(gameConfig.currentLevel);
+        resetBallPosition(ball);
+
+        gameConfig.gameActive = true;
+        requestAnimationFrame(gameLoop);
+    }
+
+    function endGame(win) {
+        gameConfig.gameActive = false;
+        pauseBtn.style.display = 'none';
+
+        // Show header and title again
+        gameTitle.style.display = 'block';
+        gameHeader.style.display = 'flex';
+
+        if (gameConfig.score > gameConfig.highScore) {
+            gameConfig.highScore = gameConfig.score;
+            saveGameState();
+        }
+
+        if (win) {
+            gameOverText.textContent = `You Win!`;
+            gameOverContinueAdBtn.style.display = 'none';
+        } else {
+            gameOverText.textContent = `Game Over`;
+            gameOverContinueAdBtn.style.display = 'block';
+        }
+        gameOverScore.textContent = `Final Score: ${gameConfig.score}`;
+
+        showModal(gameOverModal);
+
+    }
+
+    function showInterstitialAd() {
+        if (gameConfig.showAds && navigator.onLine) {
+            showModal(adModal);
+            setTimeout(() => {
+                hideModal(adModal);
+                showModal(mainMenuModal);
+            }, 3000); // Simulate 3 second ad
+        } else {
+            showModal(mainMenuModal);
+        }
+    }
+
+    function playRewardedAd(onReward) {
+        if (gameConfig.showAds && navigator.onLine) {
+            showModal(adModal);
+            // Hide the skip button
+            skipAdBtn.style.display = 'none';
+
+            setTimeout(() => {
+                hideModal(adModal);
+                onReward();
+            }, 3000);
+        } else {
+            onReward();
+        }
+    }
+
+    // --- UI Functions ---
+    function updateUI() {
+        scoreDisplay.textContent = `Score: ${gameConfig.score}`;
+        livesDisplay.textContent = `Lives: ${gameConfig.lives}`;
+        levelDisplay.textContent = `Level: ${gameConfig.currentLevel}`;
+        userDisplay.textContent = `User: ${gameConfig.username}`;
+        highScoreDisplay.textContent = `High Score: ${gameConfig.highScore}`;
+    }
+
+    function showModal(modal) {
+        const allModals = document.querySelectorAll('.modal');
+        allModals.forEach(m => m.style.display = 'none');
+        if (modal) {
+            modal.style.display = 'flex';
+        }
+    }
+
+    function pauseGame() {
+        gameConfig.gameActive = false;
+        showModal(pauseMenuModal);
+    }
+
+    function resumeGame() {
+        gameConfig.gameActive = true;
+        showModal(null);
+        requestAnimationFrame(gameLoop);
+    }
+
+    function quitToMainMenu() {
+        gameConfig.gameActive = false;
+        pauseBtn.style.display = 'none';
+        gameTitle.style.display = 'block';
+        gameHeader.style.display = 'flex';
+        showInterstitialAd();
+    }
+
+    function enterFullScreen() {
+        if (document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen();
+        } else if (document.documentElement.mozRequestFullScreen) { /* Firefox */
+            document.documentElement.mozRequestFullScreen();
+        } else if (document.documentElement.webkitRequestFullscreen) { /* Chrome, Safari and Opera */
+            document.documentElement.webkitRequestFullscreen();
+        } else if (document.documentElement.msRequestFullscreen) { /* IE/Edge */
+            document.documentElement.msRequestFullscreen();
+        }
+    }
+
+    // --- Event Listeners ---
+    window.addEventListener('load', () => {
+        loadGameState();
+        resizeCanvas();
+        updateUI();
+
+        // Set initial state for settings controls
+        difficultySelect.value = gameConfig.difficulty;
+        paddleSpeedSlider.value = gameConfig.paddleSpeed;
+        paddleSpeedValue.textContent = gameConfig.paddleSpeed;
+        themeSelect.value = gameConfig.theme;
+        soundToggle.checked = gameConfig.soundEnabled;
+        vibrationToggle.checked = gameConfig.vibrationEnabled;
+        ballSpeedSelect.value = gameConfig.ballSpeedOption;
+        ballSpeedSelectSettings.value = gameConfig.ballSpeedOption;
+
+        // Populate level select dropdown
+        for (let i = 1; i <= 100; i++) {
+            const option = document.createElement('option');
+            option.value = i;
+            option.textContent = `Level ${i}`;
+            levelSelectPlay.appendChild(option);
+        }
+        levelSelectPlay.value = gameConfig.currentLevel;
+
+        if (gameConfig.username === 'Guest') {
+            showModal(loginModal);
+        } else {
+            document.getElementById('main-menu-user-greeting').textContent = `Welcome back, ${gameConfig.username}!`;
+            showModal(mainMenuModal);
+        }
+
+        // Keyboard controls
+        document.addEventListener("keydown", (e) => {
+            if (gameConfig.gameActive) {
+                if (e.key === "ArrowRight" || e.key === "d") paddle.isMovingRight = true;
+                else if (e.key === "ArrowLeft" || e.key === "a") paddle.isMovingLeft = true;
+                else if (e.key === "Escape") togglePause();
+            } else if(pauseMenuModal.style.display === 'flex' && e.key === "Escape") {
+                togglePause();
+            }
+        });
+        document.addEventListener("keyup", (e) => {
+            if (e.key === "ArrowRight" || e.key === "d") paddle.isMovingRight = false;
+            else if (e.key === "ArrowLeft" || e.key === "a") paddle.isMovingLeft = false;
+        });
+
+        // Mouse/Touch drag controls
+        canvas.addEventListener("mousemove", (e) => {
+            if (gameConfig.gameActive) {
+                const relativeX = e.clientX - canvas.offsetLeft;
+                if (relativeX > 0 && relativeX < canvas.width) {
+                    paddle.x = relativeX - paddle.width / 2;
+                }
+            }
+        });
+
+        canvas.addEventListener("touchmove", (e) => {
+            e.preventDefault();
+            if (gameConfig.gameActive) {
+                const touchX = e.touches[0].clientX - canvas.offsetLeft;
+                if (touchX > 0 && touchX < canvas.width) {
+                    paddle.x = touchX - paddle.width / 2;
+                }
+            }
+        });
+
+        // Mobile buttons
+        mobileLeftBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            paddle.isMovingLeft = true;
+        });
+        mobileLeftBtn.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            paddle.isMovingLeft = false;
+        });
+        mobileRightBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            paddle.isMovingRight = true;
+        });
+        mobileRightBtn.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            paddle.isMovingRight = false;
+        });
+
+        // Modal interactions
+        loginBtn.addEventListener('click', () => {
+            const username = usernameInput.value.trim();
+            if (username) {
+                gameConfig.username = username;
+                saveGameState();
+                document.getElementById('main-menu-user-greeting').textContent = `Welcome back, ${gameConfig.username}!`;
+                showModal(mainMenuModal);
+            }
+        });
+
+        mainMenuPlayBtn.addEventListener('click', () => {
+            showModal(gameOptionsModal);
+        });
+        mainMenuAdsBtn.addEventListener('click', () => {
+            showInterstitialAd();
+        });
+        startGameBtn.addEventListener('click', () => {
+            gameConfig.difficulty = difficultySelectPlay.value;
+            gameConfig.ballSpeedOption = ballSpeedSelect.value;
+            gameConfig.currentLevel = parseInt(levelSelectPlay.value);
+            showModal(null);
+            enterFullScreen();
+            startGame();
+        });
+        mainMenuSettingsBtn.addEventListener('click', () => {
+            showModal(settingsModal);
+        });
+        mainMenuHowToPlayBtn.addEventListener('click', () => { showModal(howToPlayModal); });
+        mainMenuFeedbackBtn.addEventListener('click', () => { showModal(feedbackModal); });
+
+        optionsBackBtn.addEventListener('click', () => {
+            showModal(mainMenuModal);
+        });
+        closeSettingsBtn.addEventListener('click', () => { showModal(mainMenuModal); });
+        closeHowToPlayBtn.addEventListener('click', () => { showModal(mainMenuModal); });
+        closeFeedbackBtn.addEventListener('click', () => { showModal(mainMenuModal); });
+        submitFeedbackBtn.addEventListener('click', () => {
+            if (feedbackText.value.trim()) {
+                localStorage.setItem(`feedback_${Date.now()}`, JSON.stringify({
+                    user: gameConfig.username,
+                    text: feedbackText.value.trim(),
+                    timestamp: new Date().toISOString()
+                }));
+                feedbackText.value = '';
+                showModal(mainMenuModal);
+            }
+        });
+
+        gameOverContinueAdBtn.addEventListener('click', () => {
+            playRewardedAd(() => {
+                gameConfig.lives = 1;
+                resetBallPosition(ball);
+                gameConfig.gameActive = true;
+                requestAnimationFrame(gameLoop);
+            });
+        });
+
+        gameOverPlayAgainBtn.addEventListener('click', () => {
+            playRewardedAd(() => {
+                showModal(gameOptionsModal);
+            });
+        });
+
+        gameOverQuitBtn.addEventListener('click', () => {
+            quitToMainMenu();
+        });
+
+        pauseBtn.addEventListener('click', togglePause);
+
+        pauseResumeBtn.addEventListener('click', () => {
+            gameConfig.gameActive = true;
+            showModal(null);
+            requestAnimationFrame(gameLoop);
+        });
+        pauseRestartBtn.addEventListener('click', () => {
+            startGame();
+        });
+        pauseQuitBtn.addEventListener('click', quitToMainMenu);
+
+        // Ad modal option to skip
+        skipAdBtn.addEventListener('click', () => {
+            hideModal(adModal);
+            showModal(mainMenuModal);
+        });
+
+        // Settings logic
+        difficultySelect.addEventListener('change', (e) => {
+            gameConfig.difficulty = e.target.value;
+            gameConfig.lives = difficultySettings[gameConfig.difficulty].lives;
+            saveGameState();
+        });
+        ballSpeedSelectSettings.addEventListener('change', (e) => {
+            gameConfig.ballSpeedOption = e.target.value;
+            saveGameState();
+        });
+        paddleSpeedSlider.addEventListener('input', (e) => {
+            gameConfig.paddleSpeed = parseInt(e.target.value);
+            paddleSpeedValue.textContent = e.target.value;
+            saveGameState();
+        });
+        themeSelect.addEventListener('change', (e) => {
+            gameConfig.theme = e.target.value;
+            document.body.style.backgroundColor = themes[gameConfig.theme].background;
+            saveGameState();
+        });
+        soundToggle.addEventListener('change', (e) => {
+            gameConfig.soundEnabled = e.target.checked;
+            saveGameState();
+        });
+        vibrationToggle.addEventListener('change', (e) => {
+            gameConfig.vibrationEnabled = e.target.checked;
+            saveGameState();
+        });
+    });
+
+    function togglePause() {
+        if (gameConfig.gameActive) {
+            pauseGame();
+            pauseBtn.textContent = '▶'; // Play icon
+        } else {
+            resumeGame();
+            pauseBtn.textContent = '⏸'; // Pause icon
+        }
+    }
+</script>
+</body>
+</html>
